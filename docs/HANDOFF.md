@@ -2,8 +2,14 @@
 
 ## 当前版本
 
-- 当前版本：**v1.1.3**（用户已验收确认，准备发布）
+- 当前版本：**v1.1.3**（已发布）
 - 上一稳定版：**v1.1.2**
+- Release：<https://github.com/DDG-LAL/BiliNCM_Deck/releases/tag/v1.1.3>
+- 提交：`eaceb6d`；标签：`v1.1.3`
+- 发布资产：
+  - `BiliNCM-Deck-v1.1.3-win-x64.zip`（SHA256 `972F359EE4E1369D66920259DC03575140920BDDD8749C996A57CB76246A89F6`）
+  - `BiliNCM-Deck-v1.1.3-win-x64.zip.sha256`
+  - `BiliNCM-Deck-Updater.exe`
 - 版本号已更新到 `src/BiliNCM-Deck/BiliNCM-Deck.csproj` 和 `src/BiliNCM-Deck.Updater/BiliNCM-Deck.Updater.csproj`
 - 本地构建必须使用 `C:\Users\MI\.dotnet10\dotnet.exe`（PATH 中的 `dotnet` 是 .NET 5）
 
@@ -41,10 +47,14 @@
 - 自动测试：`tests/InteractionTests` **34 PASS / 0 FAIL**
 - 2026-12-31 用户测试日志确认：欢迎事件与定时公告均有 `queued`/`sent` 记录；无 AI/礼物/关注相关新记录
 - 设置页 UI 微调已完成：标题“设置”、新增“直播互动与浮层”入口方格、点歌队列预览区按钮/文案调整、频谱模式按钮默认 bars
-- 用户已手动验收确认 1.1.3（自动欢迎、定时公告、精简页面、频谱、设置页微调）；启动速度将在发布前最后复测
-- 已按用户明确确认进行 commit / tag / push / GitHub Release
+- 用户已手动验收确认 1.1.3（自动欢迎、定时公告、精简页面、频谱、设置页微调）
+- 已按用户明确确认完成 commit / tag / push / GitHub Release，并核对 Release 资产与 `/health` 版本
+- 房管权限已通过真实房管账号验证
 
 ## 下一步
 
-1. 发布并核对 GitHub Release 资产与 `/health` 版本
-2. 下一阶段：AI 电台 DJ（TTS、Galgame 对话框、歌曲报幕、空闲话题、虚拟形象）；桌面 WebView2 壳计划在 1.2.0
+1. **v1.2.0 WebView2 桌面外壳**：本地搭建并等待用户手动验收；验收通过前不发布
+2. 网易云兼容性审计（版本检测、`--check` 诊断、3.x 兼容评估）
+3. **v1.3.0 AI 电台/TTS MVP**：TTS 服务、SpeechQueue、LLM 对话、Galgame 对话框浮层
+4. **v1.4.0 电台内容 + 虚拟形象**：歌曲报幕、空闲话题、语音答谢、静态立绘/口型
+5. 后续路线、需求与验收任务卡见 [ROADMAP.md](ROADMAP.md)

@@ -100,6 +100,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\smoke-test.ps1 -Exe .\publish\B
 
 - [Phase 2/3 回归清单](REGRESSION.md)
 - [Phase 2/3 当前状态](PHASE2-PENDING.md)
+- [后续路线与任务卡](ROADMAP.md)
 - [v1.1.3 发布说明](RELEASE-v1.1.3.md)
 - [v1.1.2 发布说明](RELEASE-v1.1.2.md)
 - [v1.1.1 发布说明](RELEASE-v1.1.1.md)
@@ -108,5 +109,6 @@ powershell -ExecutionPolicy Bypass -File .\tools\smoke-test.ps1 -Exe .\publish\B
 
 - 重启 Deck 会清空浮层待播列表；NCM 中已存在的待播副本不会自动恢复跟踪
 - `置顶` / `优先` 只匹配歌名或点歌人昵称，不匹配歌手名
-- 房管功能已实现，但发布前未使用真实房管账号完整复测
+- 房管权限已通过真实房管账号验证
 - 网易云音乐目标版本为 2.10.13；3.x 不兼容
+- 后续版本路线与开发/验收任务卡见 [ROADMAP.md](ROADMAP.md)
