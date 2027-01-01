@@ -13,6 +13,8 @@ overlay-config.json
 overlay-state.json
 overlay-assets/
 lyrics-config.json
+interaction-config.json
+interaction-usage.json
 update-state.json
 ncm-path.txt
 *.log

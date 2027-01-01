@@ -21,20 +21,31 @@ src/BiliNCM-Deck/LyricsService.cs  歌词抓取、LRC 解析、外部同步源�
 src/BiliNCM-Deck/UpdateService.cs  GitHub 版本检查与更新状态
 docs/                       架构、决策、交接、回归与发布记录
 packaging/                  便携包启动/停止脚本和说明
-reference/                  旧 Companion/Overlay/Launcher 脚本，仅作移植参考
 tools/                      构建、发布和冒烟测试脚本
+tests/InteractionTests/     直播互动/事件解析/频谱 JSON 自动测试
+.opencode/                  项目级 OpenCode 子 Agent 与命令
+AGENTS.md                   项目常驻规则
+opencode.jsonc              OpenCode 权限与 worktree 配置
 ```
+
+> 旧 `reference/` PowerShell 脚本已移除；旧实现保留在 Git 历史中。当前固定为 1.1.3 小版本：直播互动只保留自动欢迎与定时公告，AI 聊天/礼物感谢/关注感谢已移除；`LlmClient.cs`/`SecretStore.cs` 作为后续 TTS 电台的内部待用模块保留。
 
 ## 构建与发布
 
 需要 .NET 10 SDK（目标框架 `net10.0-windows`）。Updater 目标为 .NET Framework 4.8，编译时通过 ReferenceAssemblies 包引用。
 
 ```powershell
-# Debug 构建
-dotnet build .\src\BiliNCM-Deck\BiliNCM-Deck.csproj
+# 本机 PATH 中的 dotnet 是 .NET 5，需使用 .NET 10 SDK
+$dn = 'C:\Users\MI\.dotnet10\dotnet.exe'
+
+# Debug / Release 构建
+& $dn build .\src\BiliNCM-Deck\BiliNCM-Deck.csproj -c Release
+
+# 自动测试
+& $dn run --project .\tests\InteractionTests\InteractionTests.csproj -c Release
 
 # 独立 Updater（Release）
-dotnet build .\src\BiliNCM-Deck.Updater\BiliNCM-Deck.Updater.csproj -c Release
+& $dn build .\src\BiliNCM-Deck.Updater\BiliNCM-Deck.Updater.csproj -c Release
 
 # 生成 self-contained 便携包到 publish\（会一并构建 Updater）
 powershell -ExecutionPolicy Bypass -File .\tools\publish.ps1
@@ -59,9 +70,13 @@ powershell -ExecutionPolicy Bypass -File .\tools\smoke-test.ps1 -Exe .\publish\B
 - `CompanionQueueEngine.cs` 维护 bot 队列与 NCM 队列的状态机
 - `NcmCdp.cs` 通过网易云 CDP 端口 `9222` 操作播放列表
 - `DanmakuLog.cs` / `DeckLog.cs` 分别记录全量弹幕和运行日志
+- `BiliLiveEventParser.cs` 解析 `INTERACT_WORD_V2` 的 base64 protobuf；旧 `INTERACT_WORD` 仍兼容
+- `AudioSpectrumService.cs` 用 NAudio WASAPI Loopback 捕获系统音频，提供 FFT 频谱/波形 JSON
+- `web/deck/BiliNCM-Spectrum.html` 是透明背景的 OBS 频谱/波形浮层（`/spectrum`）
 - `LyricsService.cs` 负责网易云/LRCLIB 歌词、LRC 解析和播放位置计算
 - `web/deck/BiliNCM-Lyrics.html` 是独立歌词浮层，播放位置随网易云状态校正
 - `UpdateService.cs` 检查 GitHub Release、保存 48 小时检查状态和忽略版本
+- 启动关键路径不等待网易云 CDP；CDP 探测与队列引擎在后台初始化
 - `src/BiliNCM-Deck.Updater` 是独立更新器：等待 Deck 退出、校验 SHA256、备份、替换、重启和回滚
 - B 站弹幕 WebSocket 支持 Brotli 批量包，递归解析内层包和多条 JSON
 
@@ -85,6 +100,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\smoke-test.ps1 -Exe .\publish\B
 
 - [Phase 2/3 回归清单](REGRESSION.md)
 - [Phase 2/3 当前状态](PHASE2-PENDING.md)
+- [v1.1.3 发布说明](RELEASE-v1.1.3.md)
 - [v1.1.2 发布说明](RELEASE-v1.1.2.md)
 - [v1.1.1 发布说明](RELEASE-v1.1.1.md)
 

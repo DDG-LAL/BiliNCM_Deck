@@ -497,7 +497,7 @@ namespace BiliNetEaseIntegratedApp
             var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(8) };
             client.DefaultRequestHeaders.TryAddWithoutValidation(
                 "User-Agent",
-                "BiliNCM-Deck/1.1.2 (+https://github.com/DDG-LAL/BiliNCM_Deck)");
+                "BiliNCM-Deck/1.1.3 (+https://github.com/DDG-LAL/BiliNCM_Deck)");
             return client;
         }
 

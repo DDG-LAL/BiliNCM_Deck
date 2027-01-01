@@ -34,6 +34,9 @@ try {
     '--- 5566 settings ---'
     $s = Invoke-WebRequest -Uri 'http://127.0.0.1:5566/settings' -UseBasicParsing -TimeoutSec 5
     'status=' + $s.StatusCode + ' bytes=' + $s.RawContentLength
+    '--- 5566 queue overlay ---'
+    $queuePage = Invoke-WebRequest -Uri 'http://127.0.0.1:5566/queue' -UseBasicParsing -TimeoutSec 5
+    'status=' + $queuePage.StatusCode + ' bytes=' + $queuePage.RawContentLength
     '--- 5566 lyrics ---'
     $lyricsPage = Invoke-WebRequest -Uri 'http://127.0.0.1:5566/lyrics' -UseBasicParsing -TimeoutSec 5
     'status=' + $lyricsPage.StatusCode + ' bytes=' + $lyricsPage.RawContentLength

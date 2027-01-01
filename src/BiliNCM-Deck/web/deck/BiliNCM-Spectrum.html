@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>音频频谱 · BiliNCM Deck</title>
+<style>
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
+  body.bg-dark{background:radial-gradient(120% 120% at 50% 100%,rgba(22,33,52,.88),rgba(7,10,16,.78))}
+  #viz{position:fixed;inset:0;width:100%;height:100%;display:block}
+  #hint{position:fixed;left:12px;bottom:10px;display:none;padding:5px 9px;border-radius:8px;
+    background:rgba(8,12,20,.65);color:#cfe7f5;font:11px/1.4 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+    border:1px solid rgba(255,255,255,.12);pointer-events:none}
+  body.preview #hint{display:block}
+</style>
+</head>
+<body>
+<canvas id="viz"></canvas>
+<div id="hint">音频频谱 / 波形 · OBS 浏览器源 · 参数：?mode=bars | wave | both</div>
+<script>
+(function () {
+  'use strict';
+  var params = new URLSearchParams(location.search);
+  var mode = (params.get('mode') || 'bars').toLowerCase();
+  if (mode !== 'bars' && mode !== 'wave' && mode !== 'both') mode = 'bars';
+  if (params.get('bg') === 'dark') document.body.classList.add('bg-dark');
+  if (params.get('preview') === '1') document.body.classList.add('preview');
+
+  function normColor(value, fallback) {
+    if (!value) return fallback;
+    var v = decodeURIComponent(value).trim();
+    if (/^[0-9a-fA-F]{6}$/.test(v)) return '#' + v;
+    if (/^#[0-9a-fA-F]{6}$/.test(v)) return v;
+    return fallback;
+  }
+  var color1 = normColor(params.get('c1'), '#22d3ee');
+  var color2 = normColor(params.get('c2'), '#a78bfa');
+  var sensitivity = Math.max(0.3, Math.min(3, Number(params.get('scale') || 1) || 1));
+
+  var canvas = document.getElementById('viz');
+  var ctx = canvas.getContext('2d');
+  var dpr = 1;
+  var cssW = 0, cssH = 0;
+  var targetBands = new Float32Array(64);
+  var shownBands = new Float32Array(64);
+  var targetWave = new Float32Array(96);
+  var shownWave = new Float32Array(96);
+
+  function resize() {
+    var w = Math.max(1, canvas.clientWidth || window.innerWidth || 1);
+    var h = Math.max(1, canvas.clientHeight || window.innerHeight || 1);
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    cssW = w; cssH = h;
+    var pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+    if (canvas.width !== pw || canvas.height !== ph) {
+      canvas.width = pw;
+      canvas.height = ph;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize, { passive: true });
+  resize();
+
+  var polling = false;
+  function poll() {
+    if (polling) return;
+    polling = true;
+    fetch('/api/spectrum/state?_=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data && data.bands) {
+          for (var i = 0; i < targetBands.length; i++) {
+            var b = Number(data.bands[i] || 0) * sensitivity;
+            targetBands[i] = Math.max(0, Math.min(1, b));
+          }
+        }
+        if (data && data.wave) {
+          for (var j = 0; j < targetWave.length; j++) {
+            var w = Number(data.wave[j] || 0) * sensitivity;
+            targetWave[j] = Math.max(-1, Math.min(1, w));
+          }
+        }
+      })
+      .catch(function () { /* keep the last frame; overlay must never throw */ })
+      .then(function () {
+        polling = false;
+        setTimeout(poll, 32);
+      });
+  }
+  setTimeout(poll, 0);
+
+  function roundRect(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  function drawBars(w, h, maxHeight, baseline) {
+    var n = shownBands.length;
+    var gap = Math.max(1.5, w * 0.0022);
+    var bw = Math.max(2, (w - gap * (n - 1)) / n);
+    var grad = ctx.createLinearGradient(0, baseline, 0, baseline - maxHeight);
+    grad.addColorStop(0, color1);
+    grad.addColorStop(1, color2);
+    ctx.save();
+    ctx.shadowBlur = Math.max(8, h * 0.018);
+    ctx.shadowColor = color1;
+    ctx.fillStyle = grad;
+    for (var i = 0; i < n; i++) {
+      var v = shownBands[i];
+      // Slight emphasis on low/mid frequencies for a fuller radio-style look.
+      var weight = 1.0 - 0.28 * (i / (n - 1 || 1));
+      var bh = Math.max(h * 0.010, v * weight * maxHeight);
+      var x = i * (bw + gap);
+      roundRect(x, baseline - bh, bw, bh, Math.min(bw * 0.5, 4));
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawWave(w, h, centerY, amplitude, fill) {
+    var n = shownWave.length;
+    var grad = ctx.createLinearGradient(0, 0, w, 0);
+    grad.addColorStop(0, color1);
+    grad.addColorStop(0.5, '#ffffff');
+    grad.addColorStop(1, color2);
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (var i = 0; i < n; i++) {
+      var x = (i / (n - 1)) * w;
+      var y = centerY + shownWave[i] * amplitude;
+      if (i === 0) ctx.moveTo(x, y);
+      else {
+        var px = ((i - 1) / (n - 1)) * w;
+        var py = centerY + shownWave[i - 1] * amplitude;
+        ctx.quadraticCurveTo((px + x) / 2, (py + y) / 2, x, y);
+      }
+    }
+    if (fill) {
+      var fillGrad = ctx.createLinearGradient(0, centerY - amplitude, 0, centerY + amplitude);
+      fillGrad.addColorStop(0, 'rgba(34,211,238,0)');
+      fillGrad.addColorStop(0.45, 'rgba(34,211,238,0.16)');
+      fillGrad.addColorStop(0.5, 'rgba(167,139,250,0.30)');
+      fillGrad.addColorStop(0.55, 'rgba(167,139,250,0.16)');
+      fillGrad.addColorStop(1, 'rgba(167,139,250,0)');
+      var path = ctx;
+      ctx.save();
+      ctx.lineTo(w, centerY + amplitude);
+      ctx.lineTo(0, centerY + amplitude);
+      ctx.closePath();
+      ctx.fillStyle = fillGrad;
+      ctx.fill();
+      ctx.restore();
+      // Re-trace the top line for the glowing stroke.
+      ctx.beginPath();
+      for (var k = 0; k < n; k++) {
+        var x2 = (k / (n - 1)) * w;
+        var y2 = centerY + shownWave[k] * amplitude;
+        if (k === 0) ctx.moveTo(x2, y2);
+        else {
+          var px2 = ((k - 1) / (n - 1)) * w;
+          var py2 = centerY + shownWave[k - 1] * amplitude;
+          ctx.quadraticCurveTo((px2 + x2) / 2, (py2 + y2) / 2, x2, y2);
+        }
+      }
+    }
+    ctx.lineWidth = Math.max(1.6, h * 0.0045);
+    ctx.strokeStyle = grad;
+    ctx.shadowBlur = Math.max(10, h * 0.02);
+    ctx.shadowColor = color1;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function frame() {
+    if (canvas.clientWidth !== cssW || canvas.clientHeight !== cssH) resize();
+    var w = cssW, h = cssH;
+    ctx.clearRect(0, 0, w, h);
+
+    for (var i = 0; i < shownBands.length; i++) {
+      var tb = targetBands[i];
+      var cb = shownBands[i];
+      shownBands[i] = cb + (tb - cb) * (tb > cb ? 0.42 : 0.16);
+      if (shownBands[i] < 0.001) shownBands[i] = 0;
+    }
+    for (var j = 0; j < shownWave.length; j++) {
+      shownWave[j] += (targetWave[j] - shownWave[j]) * 0.38;
+    }
+
+    if (mode === 'bars') {
+      drawBars(w, h, h * 0.86, h * 0.97);
+    } else if (mode === 'wave') {
+      drawWave(w, h, h * 0.5, h * 0.32, true);
+    } else {
+      drawWave(w, h, h * 0.26, h * 0.16, false);
+      drawBars(w, h, h * 0.66, h * 0.97);
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

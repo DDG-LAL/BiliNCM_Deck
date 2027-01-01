@@ -123,15 +123,21 @@ namespace BiliNetEaseIntegratedApp
             public static long LastToastTime = 0;
         }
         static DeckServer _deckServer;
+        static AudioSpectrumService? _spectrum;
         static bool _noBrowser = false;
+        static bool _interactionDryRun = false;
+        static readonly HttpClient NcmCdpProbeHttp = new HttpClient { Timeout = TimeSpan.FromMilliseconds(700) };
         static string _legacyRootArg = "";
         static string _lastRoomError = "";
         static int _liveStatus = -1;
         static string _liveStatusSource = "";
         static DateTime _liveStatusAt = DateTime.MinValue;
         static CancellationTokenSource _liveStatusCts;
+        static long _realRoomId;
         static int _topSeq;
         static CompanionQueueEngine _companionEngine;
+        internal static InteractionService? _interactions;
+        internal static InteractionService? Interactions => _interactions;
         static TrayHost _tray;
         static readonly CancellationTokenSource _engineCts = new CancellationTokenSource();
         static int _shutdownRequested;
@@ -147,6 +153,7 @@ namespace BiliNetEaseIntegratedApp
         static void Main(string[] args)
         {
             _noBrowser = args.Any(a => string.Equals(a, "--no-browser", StringComparison.OrdinalIgnoreCase));
+            _interactionDryRun = args.Any(a => string.Equals(a, "--interaction-dry-run", StringComparison.OrdinalIgnoreCase));
             for (int i = 0; i < args.Length; i++) {
                 if (string.Equals(args[i], "--legacy-root", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
                     _legacyRootArg = args[++i];
@@ -191,26 +198,36 @@ namespace BiliNetEaseIntegratedApp
                 _isPlayingEnabled = false;
 
                 try {
+                    _interactions = new InteractionService(
+                        () => _config.BiliCookie,
+                        () => _realRoomId,
+                        () => _config.RoomId,
+                        () => _config.BiliUid,
+                        () => _liveStatus,
+                        (message, color) => WriteLog(message, color),
+                        _interactionDryRun);
+                    _interactions.Start();
+                } catch (Exception ex) {
+                    WriteLog("[互动] 初始化失败: " + ex.Message, ConsoleColor.Yellow);
+                }
+
+                try {
                     _deckServer = new DeckServer();
                     _deckServer.Start();
                 } catch (Exception ex) {
                     WriteLog($"[Deck] 5566 服务启动失败: {ex.Message}", ConsoleColor.Red);
+                }
+                try {
+                    _spectrum = new AudioSpectrumService(message => WriteLog(message, ConsoleColor.DarkGray));
+                    _spectrum.Start();
+                } catch (Exception ex) {
+                    WriteLog("[频谱] 初始化失败: " + ex.Message, ConsoleColor.Yellow);
                 }
                 SyncHUD("后端 API 已就绪");
                 WriteLog(">>> [系统] 点歌机核心服务启动成功！", ConsoleColor.Green);
 
                 _neteaseApi.Cookies.Add(new Cookie("os", "pc", "/", ".music.163.com"));
                 _neteaseApi.Cookies.Add(new Cookie("appver", "2.10.6", "/", ".music.163.com"));
-
-                EnsureNcmCdp();
-
-                _companionEngine = new CompanionQueueEngine(
-                    CaptureBotSnapshot,
-                    () => _config.CdpPort,
-                    SetDeckCurrent,
-                    (message, color) => WriteLog(message, color),
-                    PauseBotAutoPlay);
-                _ = Task.Run(() => _companionEngine.RunAsync(_engineCts.Token));
 
                 if (_config.RoomId > 0 && !string.IsNullOrEmpty(_config.BiliCookie)) {
                     WriteLog($">>> [系统] 检测到历史房间配置，自动尝试连接直播间: {_config.RoomId}", ConsoleColor.Yellow);
@@ -219,9 +236,10 @@ namespace BiliNetEaseIntegratedApp
 
                 try {
                     _tray = new TrayHost(
-                        () => OpenBrowser("http://127.0.0.1:5566/"),
+                        () => OpenBrowser("http://127.0.0.1:5566/queue"),
                         () => OpenBrowser("http://127.0.0.1:5566/lyrics"),
                         () => OpenBrowser("http://127.0.0.1:5566/settings"),
+                        () => OpenBrowser("http://127.0.0.1:5566/interactions"),
                         OpenLogDirectory,
                         () => _ = Task.Run(CheckUpdatesFromTrayAsync),
                         () => RequestShutdown("tray"));
@@ -233,14 +251,41 @@ namespace BiliNetEaseIntegratedApp
                 }
 
                 LaunchDeckFrontend();
+
+                // NCM CDP probing/restarting can take seconds when NetEase is slow
+                // or hung. Keep it off the startup critical path so tray, pages and
+                // live connection become available immediately.
+                _ = Task.Run(InitializeNcmAndQueueEngineAsync);
+
                 Thread.Sleep(Timeout.Infinite);
+            }
+        }
+
+        static async Task InitializeNcmAndQueueEngineAsync()
+        {
+            try {
+                EnsureNcmCdp();
+            } catch (Exception ex) {
+                WriteLog("[CDP] 初始化异常: " + ex.Message, ConsoleColor.Yellow);
+            }
+            try {
+                _companionEngine = new CompanionQueueEngine(
+                    CaptureBotSnapshot,
+                    () => _config.CdpPort,
+                    SetDeckCurrent,
+                    (message, color) => WriteLog(message, color),
+                    PauseBotAutoPlay);
+                await _companionEngine.RunAsync(_engineCts.Token).ConfigureAwait(false);
+            } catch (OperationCanceledException) {
+            } catch (Exception ex) {
+                WriteLog("[队列] 初始化异常: " + ex.Message, ConsoleColor.Yellow);
             }
         }
 
         static void LaunchDeckFrontend()
         {
             if (_noBrowser) return;
-            OpenBrowser("http://127.0.0.1:5566/");
+            OpenBrowser("http://127.0.0.1:5566/queue");
             Thread.Sleep(300);
             OpenBrowser("http://127.0.0.1:5566/settings");
         }
@@ -270,6 +315,8 @@ namespace BiliNetEaseIntegratedApp
             try { _biliCts.Cancel(); } catch { }
             try { _liveStatusCts?.Cancel(); } catch { }
             try { _engineCts.Cancel(); } catch { }
+            try { _interactions?.Dispose(); } catch { }
+            try { _spectrum?.Dispose(); } catch { }
             try { _deckServer?.Dispose(); } catch { }
             try { _tray?.Dispose(); } catch { }
             WriteLog(">>> [系统] 已退出", ConsoleColor.Gray);
@@ -287,6 +334,9 @@ namespace BiliNetEaseIntegratedApp
                     WriteLog($"[API] 拒绝非本地 Origin: {req.HttpMethod} {urlPath} origin={origin}", ConsoleColor.Yellow);
                     return WriteApiJson(res, "{\"success\":false,\"error\":\"origin_denied\"}", 403);
                 }
+
+                if (urlPath.StartsWith("/api/interactions/", StringComparison.OrdinalIgnoreCase))
+                    return await HandleInteractionApiAsync(context);
 
                 if (urlPath == "/api/sys/restart_ncm" && req.HttpMethod == "POST") {
                     EnsureNcmCdp();
@@ -524,6 +574,50 @@ namespace BiliNetEaseIntegratedApp
             }
         }
 
+        static async Task<bool> HandleInteractionApiAsync(HttpListenerContext context)
+        {
+            var req = context.Request;
+            var res = context.Response;
+            var service = _interactions;
+            if (service == null)
+                return WriteApiJson(res, "{\"ok\":false,\"error\":\"interactions_not_ready\"}", 503);
+
+            string path = req.Url?.AbsolutePath ?? "";
+            if (path == "/api/interactions/config")
+            {
+                if (req.HttpMethod == "GET") return WriteApiJson(res, service.GetConfigJson());
+                if (req.HttpMethod == "POST")
+                {
+                    using var reader = new StreamReader(req.InputStream, req.ContentEncoding ?? Encoding.UTF8);
+                    string body = await reader.ReadToEndAsync();
+                    return WriteApiJson(res, service.SaveConfigJson(body));
+                }
+                return WriteApiJson(res, "{\"ok\":false,\"error\":\"method_not_allowed\"}", 405);
+            }
+
+            if (path == "/api/interactions/status" && req.HttpMethod == "GET")
+                return WriteApiJson(res, service.GetStatusJson());
+
+            if (path == "/api/interactions/logs" && req.HttpMethod == "GET")
+            {
+                int limit = 200;
+                int.TryParse(req.QueryString["limit"], out limit);
+                bool detail = string.Equals(req.QueryString["detail"], "1", StringComparison.OrdinalIgnoreCase);
+                return WriteApiJson(res, service.GetLogsJson(limit, detail));
+            }
+
+            if (path == "/api/interactions/simulate" && req.HttpMethod == "POST")
+            {
+                if (!service.DryRun)
+                    return WriteApiJson(res, "{\"ok\":false,\"error\":\"simulation_disabled\"}", 403);
+                using var reader = new StreamReader(req.InputStream, req.ContentEncoding ?? Encoding.UTF8);
+                string body = await reader.ReadToEndAsync();
+                return WriteApiJson(res, service.SimulateJson(body));
+            }
+
+            return WriteApiJson(res, "{\"ok\":false,\"error\":\"not_found\"}", 404);
+        }
+
         static bool WriteApiJson(HttpListenerResponse res, string json, int status = 200)
         {
             res.StatusCode = status;
@@ -532,6 +626,19 @@ namespace BiliNetEaseIntegratedApp
             res.ContentLength64 = bytes.Length;
             res.OutputStream.Write(bytes, 0, bytes.Length);
             return true;
+        }
+
+        internal static string BuildSpectrumStateJson()
+        {
+            try
+            {
+                return _spectrum?.GetFrameJson()
+                    ?? "{\"ok\":true,\"capturing\":false,\"active\":false,\"bands\":[],\"wave\":[]}";
+            }
+            catch
+            {
+                return "{\"ok\":true,\"capturing\":false,\"active\":false,\"error\":\"spectrum_unavailable\",\"bands\":[],\"wave\":[]}";
+            }
         }
 
         internal static CompanionQueueEngine.SongView? GetCurrentSongView()
@@ -757,8 +864,7 @@ namespace BiliNetEaseIntegratedApp
 
         static bool HasNcmCdpTarget() {
             try {
-                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
-                var text = http.GetStringAsync($"http://127.0.0.1:{_config.CdpPort}/json").GetAwaiter().GetResult();
+                var text = NcmCdpProbeHttp.GetStringAsync($"http://127.0.0.1:{_config.CdpPort}/json").GetAwaiter().GetResult();
                 using var doc = JsonDocument.Parse(text);
                 foreach (var t in doc.RootElement.EnumerateArray()) {
                     if (t.TryGetProperty("type", out var type) && type.GetString() != "page") continue;
@@ -775,9 +881,9 @@ namespace BiliNetEaseIntegratedApp
                     return;
                 }
 
-                // Give a just-started NCM a moment to expose the page.
-                for (int i = 0; i < 10; i++) {
-                    Thread.Sleep(500);
+                // Give a just-started NCM a short moment to expose the page.
+                for (int i = 0; i < 6; i++) {
+                    Thread.Sleep(250);
                     if (HasNcmCdpTarget()) {
                         WriteLog($">>> [CDP] 网易云调试目标已就绪（端口 {_config.CdpPort}）", ConsoleColor.Green);
                         return;
@@ -1265,6 +1371,7 @@ namespace BiliNetEaseIntegratedApp
             if (status != 1) {
                 WriteLog(">>> [提示] 当前不是直播中状态；权限、房管标记和真实观众行为建议开播后再验证", ConsoleColor.Yellow);
             }
+            _interactions?.OnLiveStatusChanged(status);
         }
 
         static int _trayUpdateCheckBusy;
@@ -1413,6 +1520,8 @@ namespace BiliNetEaseIntegratedApp
                     realRoomId = roomInitDoc["data"]["room_id"]?.Value<long>() ?? shortRoomId;
                 }
 
+                _realRoomId = realRoomId;
+                _interactions?.OnRoomChanged();
                 int liveStatus = roomInitDoc["data"]?["live_status"]?.Value<int>() ?? -1;
                 WriteLog($">>> [连接] 房间 {shortRoomId}（真实房间 {realRoomId}）live_status={liveStatus}", ConsoleColor.Gray);
                 SetLiveStatus(liveStatus, "room_init");
@@ -1682,6 +1791,33 @@ namespace BiliNetEaseIntegratedApp
                 if (cmd == "PREPARING") {
                     SetLiveStatus(0, "WS PREPARING");
                     return;
+                }
+
+                if (cmd == "INTERACT_WORD_V2")
+                {
+                    if (BiliLiveEventParser.TryParseInteractWordV2(doc.RootElement, out var interact))
+                    {
+                        string normalized = JsonSerializer.Serialize(new
+                        {
+                            cmd = "INTERACT_WORD",
+                            data = new
+                            {
+                                uid = interact.uid,
+                                uname = interact.uname,
+                                msg_type = interact.msgType,
+                                timestamp = interact.timestamp
+                            }
+                        });
+                        _interactions?.HandleRawEvent("INTERACT_WORD", normalized);
+                    }
+                    else
+                    {
+                        WriteLog("[互动] INTERACT_WORD_V2 解析失败", ConsoleColor.DarkGray);
+                    }
+                }
+                else if (cmd == "INTERACT_WORD")
+                {
+                    _interactions?.HandleRawEvent(cmd, json);
                 }
                 
                 if (cmd.StartsWith("DANMU_MSG")) {

@@ -14,7 +14,7 @@ Bilibili WebSocket / 弹幕
         │                 └─ 历史/撤回/去重规则
         ▼
   DeckServer :5566
-    ├─ /                 OBS 浮层
+    ├─ /queue            OBS 点歌队列浮层（/ 会 302 跳转到 /queue）
     ├─ /settings         登录/房间/皮肤/背景
     ├─ /state            浮层状态
     ├─ /api/overlay-*    配置与上传

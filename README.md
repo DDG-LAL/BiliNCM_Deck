@@ -1,10 +1,10 @@
 # BiliNCM Deck
 
-BiliNCM Deck 是一个用于 B 站直播的网易云点歌工具：观众在直播间发弹幕点歌，歌曲会加入网易云音乐播放列表，当前歌曲不会被打断；同时提供 OBS 队列浮层和歌词浮层。
+BiliNCM Deck 是一个用于 B 站直播的网易云点歌工具：观众在直播间发弹幕点歌，歌曲会加入网易云音乐播放列表，当前歌曲不会被打断；同时提供 OBS 点歌队列浮层、歌词浮层和音频频谱（波形）浮层。
 
-版本：v1.1.2 · 系统：Windows 10/11 x64
+版本：v1.1.3 · 系统：Windows 10/11 x64
 
-> v1.1.2 已修复 v1.1.0 / v1.1.1 的歌词滚动、拖动进度和歌词 ±0.5s 偏移同步问题，建议升级。
+> v1.1.3 新增音频频谱/波形浮层、自动欢迎与定时公告、启动速度优化，并精简设置页与直播互动功能。
 
 <ins>网易云音乐：__**2.10.13**__</ins>  （<ins>3.x版本已确认不兼容，2.x其它版本未验证</ins>）
 
@@ -18,15 +18,15 @@ BiliNCM Deck 是一个用于 B 站直播的网易云点歌工具：观众在直�
 
 | 文件 | 说明 |
 |---|---|
-| `BiliNCM-Deck-v1.1.2-win-x64.zip` | 完整便携包，解压即用 |
-| `BiliNCM-Deck-v1.1.2-win-x64.zip.sha256` | 校验文件 |
+| `BiliNCM-Deck-v1.1.3-win-x64.zip` | 完整便携包，解压即用 |
+| `BiliNCM-Deck-v1.1.3-win-x64.zip.sha256` | 校验文件 |
 
 大多数用户只需要下载第一个。
 
 可选校验：
 
 ```powershell
-Get-FileHash .\BiliNCM-Deck-v1.1.2-win-x64.zip -Algorithm SHA256
+Get-FileHash .\BiliNCM-Deck-v1.1.3-win-x64.zip -Algorithm SHA256
 ```
 
 和 `.sha256` 文件里的值对比。
@@ -77,7 +77,7 @@ D:\CloudMusic\cloudmusic.exe
 
 双击 `BiliNCM-Deck.exe` 或 `Start-BiliNCM-Deck.cmd`。如果浏览器没有自动打开，手动访问：
 
-- OBS 浮层：<http://127.0.0.1:5566/>
+- OBS 浮层：<http://127.0.0.1:5566/queue>
 - 设置页：<http://127.0.0.1:5566/settings>
 
 ### 2.2 登录 B 站并连接直播间
@@ -93,7 +93,7 @@ D:\CloudMusic\cloudmusic.exe
 
 1. OBS → 来源 → `+` → 浏览器
 2. 名称随意，例如 `点歌队列`
-3. URL 只填：`http://127.0.0.1:5566/`
+3. URL 只填：`http://127.0.0.1:5566/queue`
 4. 宽度 `420`，高度 `640`（按画面比例自行缩放）
 5. 其他保持默认，不要加自定义 CSS；页面背景本来就是透明的
 
@@ -104,6 +104,16 @@ D:\CloudMusic\cloudmusic.exe
 在设置页可以切换点歌队列皮肤、上传背景图、调整图片透明度、文字底衬和焦点位置。设置会自动保存，浮层在 1～2 秒内刷新。
 
 ![浮层皮肤设置](https://raw.githubusercontent.com/DDG-LAL/BiliNCM_Deck/main/docs/images/overlay-settings.png)
+
+### 2.5 音频频谱（波形）浮层
+
+在设置页「音频频谱（波形）浮层」区域选择显示模式并复制 OBS 地址：
+
+- 频谱（默认）：`http://127.0.0.1:5566/spectrum?mode=bars`
+- 波形：`http://127.0.0.1:5566/spectrum?mode=wave`
+- 波形+频谱：`http://127.0.0.1:5566/spectrum?mode=both`
+
+页面背景透明，可直接作为 OBS 浏览器源叠加；支持 `bg=dark` 深色背景预览。
 
 ## 三、直播时怎么用
 
@@ -228,5 +238,6 @@ OBS 歌词源填：`http://127.0.0.1:5566/lyrics`
 - [POC 验收](https://github.com/DDG-LAL/BiliNCM_Deck/blob/main/docs/POC.md)
 - [队列语义移植](https://github.com/DDG-LAL/BiliNCM_Deck/blob/main/docs/QUEUE-PORT.md)
 - [Phase 2/3 回归清单](https://github.com/DDG-LAL/BiliNCM_Deck/blob/main/docs/REGRESSION.md)
+- [v1.1.3 发布说明](https://github.com/DDG-LAL/BiliNCM_Deck/blob/main/docs/RELEASE-v1.1.3.md)
 - [v1.1.2 发布说明](https://github.com/DDG-LAL/BiliNCM_Deck/blob/main/docs/RELEASE-v1.1.2.md)
 - [v1.1.1 发布说明](https://github.com/DDG-LAL/BiliNCM_Deck/blob/main/docs/RELEASE-v1.1.1.md)

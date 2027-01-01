@@ -14,6 +14,7 @@ namespace BiliNetEaseIntegratedApp
         private readonly Action _openOverlay;
         private readonly Action _openLyrics;
         private readonly Action _openSettings;
+        private readonly Action _openInteractions;
         private readonly Action _openLogs;
         private readonly Action _checkUpdate;
         private readonly Action _exit;
@@ -22,11 +23,12 @@ namespace BiliNetEaseIntegratedApp
         private ContextMenuStrip? _menu;
         private Icon? _iconImage;
 
-        public TrayHost(Action openOverlay, Action openLyrics, Action openSettings, Action openLogs, Action checkUpdate, Action exit)
+        public TrayHost(Action openOverlay, Action openLyrics, Action openSettings, Action openInteractions, Action openLogs, Action checkUpdate, Action exit)
         {
             _openOverlay = openOverlay;
             _openLyrics = openLyrics;
             _openSettings = openSettings;
+            _openInteractions = openInteractions;
             _openLogs = openLogs;
             _checkUpdate = checkUpdate;
             _exit = exit;
@@ -66,8 +68,11 @@ namespace BiliNetEaseIntegratedApp
                 _menu = new ContextMenuStrip();
                 _menu.Items.Add("点歌浮层", null, (_, __) => SafeInvoke(_openOverlay));
                 _menu.Items.Add("歌词浮层", null, (_, __) => SafeInvoke(_openLyrics));
+                _menu.Items.Add("直播互动", null, (_, __) => SafeInvoke(_openInteractions));
+                _menu.Items.Add(new ToolStripSeparator());
                 _menu.Items.Add("设置", null, (_, __) => SafeInvoke(_openSettings));
                 _menu.Items.Add("日志", null, (_, __) => SafeInvoke(_openLogs));
+                _menu.Items.Add(new ToolStripSeparator());
                 _menu.Items.Add("检查更新", null, (_, __) => SafeInvoke(_checkUpdate));
                 _menu.Items.Add(new ToolStripSeparator());
                 _menu.Items.Add("退出 BiliNCM Deck", null, (_, __) => SafeInvoke(_exit));

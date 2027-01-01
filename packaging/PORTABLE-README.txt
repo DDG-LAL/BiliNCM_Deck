@@ -5,7 +5,7 @@ BiliNCM Deck 便携版
   双击 Start-BiliNCM-Deck.cmd
 
 页面：
-  OBS / 浮层：http://127.0.0.1:5566/
+  OBS 点歌队列浮层：http://127.0.0.1:5566/queue
   设置/登录/房间：http://127.0.0.1:5566/settings
   所有内部 API 也在 5566；5555 已移除
 

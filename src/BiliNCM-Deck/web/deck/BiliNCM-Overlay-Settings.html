@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>浮层设置 · BiliNCM Deck</title>
+<title>设置 · BiliNCM Deck</title>
 <style>
   :root{
     --page:#0b0f17;
@@ -39,7 +39,8 @@
   .page{max-width:1240px;margin:0 auto;padding:28px 24px 48px}
   .top{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;margin-bottom:22px}
   h1{margin:0;font-size:24px;letter-spacing:.01em}
-  .top p{margin:8px 0 0;max-width:720px;color:var(--sub);font-size:13px;line-height:1.65}
+  .top p{margin:8px 0 0;max-width:none;color:var(--sub);font-size:13px;line-height:1.65}
+  .top p .intro-line{display:block;white-space:nowrap}
   .top p b{color:#c9f7ff;font-weight:700}
   .save-state{
     flex:none;margin-top:4px;padding:7px 12px;border-radius:999px;
@@ -58,6 +59,9 @@
     box-shadow:0 12px 34px rgba(0,0,0,.14);
   }
   .block h2{margin:0 0 12px;font-size:13px;letter-spacing:.08em;color:#cfe3f5}
+  .queue-subblocks{display:flex;flex-direction:column;gap:12px}
+  .subblock{padding:14px;border-radius:14px;background:rgba(255,255,255,.025);border:1px solid var(--line)}
+  .subblock h3{margin:0 0 10px;font-size:12.5px;letter-spacing:.06em;color:#cfe3f5}
   .hint{margin:10px 0 0;color:var(--sub);font-size:11.5px;line-height:1.6}
   .hint b{color:#d9e7f5;font-weight:700}
 
@@ -272,16 +276,30 @@
 <div class="page">
   <header class="top">
     <div>
-      <h1>浮层设置</h1>
+      <h1>设置</h1>
       <p>
-        这个页面用于扫码登录、填写直播间房间号，以及调整浮层皮肤、背景和歌词。<b>OBS 点歌浮层填 <code>http://127.0.0.1:5566/</code></b>，<b>歌词浮层填 <code>http://127.0.0.1:5566/lyrics</code></b>，不要填 <code>/settings</code>。保存后浮层会在 1～2 秒内自动更新，不需要重启点歌机。
+        <span class="intro-line">本页面用于扫码登录、填写直播房间号，以及调整浮层皮肤、背景和歌词。</span>
+        <span class="intro-line">点歌队列浮层： <b>http://127.0.0.1:5566/queue</b>，歌词浮层： <b>http://127.0.0.1:5566/lyrics</b>，音频频谱浮层： <b id="spectrumHeaderUrl">http://127.0.0.1:5566/spectrum?mode=bars</b>。</span>
+        <span class="intro-line">保存后浮层会在 1～2 秒内自动更新，无需重启Deck。</span>
       </p>
     </div>
-    <div class="save-state" id="saveState">读取中…</div>
+    <div style="display:flex;gap:10px;align-items:center;flex:none">
+      <div class="save-state" id="saveState">读取中…</div>
+    </div>
   </header>
 
   <main class="layout">
     <section class="controls">
+      <section class="block">
+        <h2>直播互动与浮层</h2>
+        <div class="login-actions">
+          <a class="btn" id="openBotAdmin" href="/queue" target="_blank" rel="noopener">点歌队列浮层</a>
+          <a class="btn" id="openLyricsTop" href="/lyrics" target="_blank" rel="noopener">歌词浮层</a>
+          <a class="btn" id="openSpectrumTop" href="/spectrum?mode=bars" target="_blank" rel="noopener">音频频谱浮层</a>
+          <a class="btn" id="openInteractions" href="/interactions" target="_blank" rel="noopener">直播互动</a>
+        </div>
+      </section>
+
       <section class="block">
         <h2>直播登录</h2>
         <div class="login-grid">
@@ -293,8 +311,6 @@
             </div>
             <div class="login-actions">
               <button type="button" class="btn primary" id="loginStart" disabled>扫码登录</button>
-              <a class="btn" id="openBotAdmin" href="/" target="_blank" rel="noopener">点歌浮层</a>
-              <a class="btn" href="/lyrics" target="_blank" rel="noopener">歌词浮层</a>
             </div>
             <div class="field">
               <span>直播间房间号</span>
@@ -303,7 +319,6 @@
                 <button type="button" class="btn" id="roomConnect" disabled>连接直播间</button>
               </div>
             </div>
-            <p class="hint" id="loginNote">登录和房间号只保存在本机 <code>config.json</code></p>
           </div>
           <div class="login-qr" id="loginQrWrap" hidden>
             <img id="loginQr" alt="B站登录二维码">
@@ -313,55 +328,57 @@
       </section>
 
       <section class="block">
-        <h2>点歌队列皮肤</h2>
-        <div class="skin-grid" id="skinGrid"></div>
-      </section>
+        <h2>点歌队列设置</h2>
+        <div class="queue-subblocks">
+          <section class="subblock">
+            <h3>点歌队列皮肤</h3>
+            <div class="skin-grid" id="skinGrid"></div>
+          </section>
 
-      <section class="block">
-        <h2>自定义背景</h2>
-        <p class="hint">以下背景设置只用于点歌队列浮层，不影响歌词浮层。</p>
-        <div class="drop" id="drop" role="button" tabindex="0" aria-label="上传自定义背景图片">
-          <input type="file" id="fileInput" accept="image/png,image/jpeg" hidden>
-          <strong id="dropTitle">点击或拖入图片</strong>
-          <span>支持 PNG / JPEG，最大 12 MB；只保存在本机</span>
-        </div>
-        <div class="asset-row" id="assetRow" hidden>
-          <img id="assetThumb" alt="当前背景图预览">
-          <div class="asset-meta">
-            <strong id="assetName"></strong>
-            <span id="assetInfo"></span>
-          </div>
-          <button type="button" class="btn danger" id="removeBg">删除背景</button>
-        </div>
-        <p class="hint">图片会在服务端等比缩小到最长边 3840 像素，并去掉 EXIF 等元数据；透明 PNG 会保留透明区域。</p>
-      </section>
+          <section class="subblock">
+            <h3>自定义点歌队列背景</h3>
+            <div class="drop" id="drop" role="button" tabindex="0" aria-label="上传自定义背景图片">
+              <input type="file" id="fileInput" accept="image/png,image/jpeg" hidden>
+              <strong id="dropTitle">点击或拖入图片</strong>
+              <span>支持 PNG / JPEG，最大 12 MB；只保存在本机</span>
+            </div>
+            <div class="asset-row" id="assetRow" hidden>
+              <img id="assetThumb" alt="当前背景图预览">
+              <div class="asset-meta">
+                <strong id="assetName"></strong>
+                <span id="assetInfo"></span>
+              </div>
+              <button type="button" class="btn danger" id="removeBg">删除背景</button>
+            </div>
+            <p class="hint">图片会在服务端等比缩小到最长边 3840 像素。</p>
+          </section>
 
-      <section class="block">
-        <h2>适配方式</h2>
-        <p class="hint">适配方式只用于点歌队列浮层的自定义背景，不影响歌词浮层。</p>
-        <div class="seg" id="fitSeg"></div>
-        <p class="hint" id="fitHint"></p>
-      </section>
+          <section class="subblock">
+            <h3>适配方式</h3>
+            <div class="seg" id="fitSeg"></div>
+            <p class="hint" id="fitHint"></p>
+          </section>
 
-      <section class="block">
-        <h2>画面调整</h2>
-        <p class="hint">画面调整只用于点歌队列浮层的背景显示，不影响歌词浮层。</p>
-        <label class="field">
-          <span>图片透明度 <b id="opacityVal">100%</b></span>
-          <input type="range" id="opacity" min="0" max="100" step="1" value="100">
-        </label>
-        <label class="field">
-          <span>文字底衬 <b id="scrimVal">35%</b></span>
-          <input type="range" id="scrim" min="0" max="100" step="1" value="35">
-        </label>
-        <p class="hint">
-          文字底衬是在背景图和文字之间加的一层半透明遮罩：<b>0 最清楚但文字可能看不清，100 文字最清楚但图片最不明显</b>。遇到亮图、花图时把它调高即可。
-        </p>
-        <div class="field">
-          <span>焦点位置</span>
-          <div class="focus-grid" id="focusGrid"></div>
+          <section class="subblock">
+            <h3>画面调整</h3>
+            <label class="field">
+              <span>图片透明度 <b id="opacityVal">100%</b></span>
+              <input type="range" id="opacity" min="0" max="100" step="1" value="100">
+            </label>
+            <label class="field">
+              <span>文字底衬 <b id="scrimVal">35%</b></span>
+              <input type="range" id="scrim" min="0" max="100" step="1" value="35">
+            </label>
+            <p class="hint">
+              文字底衬是在背景图和文字之间加的一层半透明遮罩：<b>0 最清楚但文字可能看不清，100 文字最清楚但图片最不明显</b>。遇到亮图、花图时把它调高即可。
+            </p>
+            <div class="field">
+              <span>焦点位置</span>
+              <div class="focus-grid" id="focusGrid"></div>
+            </div>
+            <p class="hint">焦点只影响「填充裁切」和「完整显示 + 模糊」里的裁切部分，用来决定保留图片的哪一块。</p>
+          </section>
         </div>
-        <p class="hint">焦点只影响「填充裁切」和「完整显示 + 模糊」里的裁切部分，用来决定保留图片的哪一块。</p>
       </section>
 
       <section class="block">
@@ -382,7 +399,24 @@
           <a class="btn" id="openLyrics" href="/lyrics" target="_blank" rel="noopener">歌词浮层</a>
           <button type="button" class="btn" id="copyLyricsUrl">复制 OBS 歌词地址</button>
         </div>
-        <p class="hint">OBS 歌词源填 <b>http://127.0.0.1:5566/lyrics</b>；无时间轴歌词会先尝试外部同步源，再按歌曲时长估算。</p>
+        <p class="hint">歌词浮层 浏览器源： <b>http://127.0.0.1:5566/lyrics</b>；无时间轴歌词会先尝试外部同步源，再按歌曲时长估算。</p>
+      </section>
+
+      <section class="block">
+        <h2>音频频谱（波形）浮层</h2>
+        <p class="hint">音频频谱（波形）浮层 浏览器源： <b id="spectrumBlockUrl">http://127.0.0.1:5566/spectrum?mode=bars</b>，背景透明。</p>
+        <div class="seg" id="spectrumModeSeg">
+          <button type="button" class="seg-btn selected" data-spectrum-mode="bars">频谱</button>
+          <button type="button" class="seg-btn" data-spectrum-mode="wave">波形</button>
+          <button type="button" class="seg-btn" data-spectrum-mode="both">波形+频谱</button>
+        </div>
+        <div class="seg" style="margin-top:8px">
+          <button type="button" class="seg-btn" id="spectrumDarkToggle">深色背景预览</button>
+        </div>
+        <div class="login-actions">
+          <a class="btn" id="openSpectrum" href="/spectrum?mode=bars" target="_blank" rel="noopener">音频频谱浮层</a>
+          <button type="button" class="btn" id="copySpectrumUrl">复制 OBS 频谱地址</button>
+        </div>
       </section>
 
       <section class="block" id="updateBlock">
@@ -403,25 +437,27 @@
 
       <div class="actions">
         <button type="button" class="btn" id="reset">恢复默认</button>
-        <button type="button" class="btn" id="copyObsUrl">复制 OBS 地址</button>
-        <a class="btn" id="openOverlay" href="/" target="_blank" rel="noopener">点歌浮层</a>
         <button type="button" class="btn danger" id="exitApp">退出程序</button>
       </div>
-      <p class="hint" id="obsHint">OBS 浏览器源只填 <b id="obsUrlText">http://127.0.0.1:5566/</b>，不要填 <code>/settings</code>。</p>
       <p class="hint">关闭浮层或设置页不会退出程序；程序在托盘运行，可右键托盘图标退出，或使用上方“退出程序”。</p>
     </section>
 
     <aside class="preview-col">
       <div class="preview-head">
-        <h2>实时预览</h2>
+        <h2>点歌队列预览</h2>
         <label><input type="checkbox" id="livePreview"> 实时队列</label>
       </div>
       <div class="preview-box">
         <div class="preview-scaler">
-          <iframe id="preview" src="/?demo=1" title="浮层预览"></iframe>
+          <iframe id="preview" src="/queue?demo=1" title="浮层预览"></iframe>
         </div>
       </div>
-      <p class="hint">预览按 420×640 渲染，再缩小显示；建议 OBS 浏览器源也使用这个比例。</p>
+      <p class="hint">420×640预览</p>
+      <div class="login-actions" style="justify-content:center;margin-top:10px">
+        <button type="button" class="btn" id="copyObsUrl">复制OBS点歌队列地址</button>
+        <a class="btn" id="openOverlay" href="/queue" target="_blank" rel="noopener">点歌队列浮层</a>
+      </div>
+      <p class="hint" id="obsHint">点歌队列浮层 浏览器源： <b id="obsUrlText">http://127.0.0.1:5566/queue</b></p>
       <div class="preview-note">
         默认显示示例数据，避免暴露真实用户名。勾选「实时队列」可以看当前点歌数据。
       </div>
@@ -437,7 +473,7 @@
     {
       id: 'default',
       name: '默认暗色玻璃',
-      desc: '当前样式，深色玻璃',
+      desc: '深色玻璃',
       bg: '#111319',
       text: '#f4f6fa',
       accent: '#22d3ee',
@@ -538,6 +574,9 @@
   var lyricsPendingSave = false;
   var lyricsStatusTimer = null;
   var lyricsObsUrl = location.origin + '/lyrics';
+  var spectrumBaseUrl = location.origin + '/spectrum';
+  var spectrumMode = 'bars';
+  var spectrumDark = false;
   var updateResult = null;
   var updateBusy = false;
 
@@ -547,7 +586,7 @@
   var saving = false;
   var pendingSave = false;
   var uploading = false;
-  var obsUrl = 'http://127.0.0.1:' + (location.port || '5566') + '/';
+  var obsUrl = 'http://127.0.0.1:' + (location.port || '5566') + '/queue';
   var statusTimer = null;
   var BOT_BASE = location.origin;
   var botOnline = false;
@@ -567,6 +606,12 @@
     lyricsTextColor: document.getElementById('lyricsTextColor'),
     openLyrics: document.getElementById('openLyrics'),
     copyLyricsUrl: document.getElementById('copyLyricsUrl'),
+    copySpectrumUrl: document.getElementById('copySpectrumUrl'),
+    openSpectrum: document.getElementById('openSpectrum'),
+    openSpectrumTop: document.getElementById('openSpectrumTop'),
+    spectrumHeaderUrl: document.getElementById('spectrumHeaderUrl'),
+    spectrumBlockUrl: document.getElementById('spectrumBlockUrl'),
+    spectrumDarkToggle: document.getElementById('spectrumDarkToggle'),
     currentVersion: document.getElementById('currentVersion'),
     updateState: document.getElementById('updateState'),
     checkUpdate: document.getElementById('checkUpdate'),
@@ -599,7 +644,6 @@
     loginState: document.getElementById('loginState'),
     loginHint: document.getElementById('loginHint'),
     loginStart: document.getElementById('loginStart'),
-    loginNote: document.getElementById('loginNote'),
     loginQrWrap: document.getElementById('loginQrWrap'),
     loginQr: document.getElementById('loginQr'),
     loginQrHint: document.getElementById('loginQrHint'),
@@ -1560,8 +1604,47 @@
     return ok;
   }
 
+  function spectrumUrl() {
+    var url = spectrumBaseUrl + '?mode=' + encodeURIComponent(spectrumMode);
+    if (spectrumDark) url += '&bg=dark';
+    return url;
+  }
+
+  function renderSpectrumChoice() {
+    var buttons = document.querySelectorAll('#spectrumModeSeg .seg-btn');
+    for (var i = 0; i < buttons.length; i++) {
+      buttons[i].classList.toggle('selected', buttons[i].getAttribute('data-spectrum-mode') === spectrumMode);
+    }
+    if (els.spectrumDarkToggle) {
+      els.spectrumDarkToggle.classList.toggle('selected', spectrumDark);
+      els.spectrumDarkToggle.setAttribute('aria-pressed', spectrumDark ? 'true' : 'false');
+    }
+    var url = spectrumUrl();
+    if (els.openSpectrum) els.openSpectrum.href = url;
+    if (els.openSpectrumTop) els.openSpectrumTop.href = url;
+    if (els.spectrumHeaderUrl) els.spectrumHeaderUrl.textContent = url;
+    if (els.spectrumBlockUrl) els.spectrumBlockUrl.textContent = url;
+  }
+
+  function initSpectrumControls() {
+    var buttons = document.querySelectorAll('#spectrumModeSeg .seg-btn');
+    Array.prototype.forEach.call(buttons, function (btn) {
+      btn.addEventListener('click', function () {
+        spectrumMode = btn.getAttribute('data-spectrum-mode') || 'bars';
+        renderSpectrumChoice();
+      });
+    });
+    if (els.spectrumDarkToggle) {
+      els.spectrumDarkToggle.addEventListener('click', function () {
+        spectrumDark = !spectrumDark;
+        renderSpectrumChoice();
+      });
+    }
+    renderSpectrumChoice();
+  }
+
   els.copyObsUrl.addEventListener('click', function () {
-    var done = function () { flashStatus('OBS 地址已复制', 'ok'); };
+    var done = function () { flashStatus('OBS 点歌队列地址已复制', 'ok'); };
     var fail = function () { flashStatus('复制失败，请手动复制 ' + obsUrl, 'bad'); };
 
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1618,6 +1701,23 @@
     }
   });
 
+  if (els.copySpectrumUrl) {
+    els.copySpectrumUrl.addEventListener('click', function () {
+      var url = spectrumUrl();
+      var done = function () { flashStatus('OBS 频谱地址已复制', 'ok'); };
+      var fail = function () { flashStatus('复制失败，请手动复制 ' + url, 'bad'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(done, function () {
+          if (copyTextFallback(url)) done(); else fail();
+        });
+      } else if (copyTextFallback(url)) {
+        done();
+      } else {
+        fail();
+      }
+    });
+  }
+
   els.checkUpdate.addEventListener('click', function () { checkUpdate(true); });
   els.applyUpdate.addEventListener('click', applyUpdate);
   els.dismissUpdate.addEventListener('click', dismissUpdate);
@@ -1650,7 +1750,7 @@
   });
 
   els.livePreview.addEventListener('change', function () {
-    els.preview.src = els.livePreview.checked ? '/' : '/?demo=1';
+    els.preview.src = els.livePreview.checked ? '/queue' : '/queue?demo=1';
   });
   els.preview.addEventListener('load', postConfig);
 
@@ -1662,6 +1762,7 @@
   buildFocusGrid();
   buildLyricsLineButtons();
   buildLyricsSkinGrid();
+  initSpectrumControls();
   render();
   loadConfig();
   loadLyricsConfig();

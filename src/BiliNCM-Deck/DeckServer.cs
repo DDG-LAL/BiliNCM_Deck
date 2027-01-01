@@ -218,6 +218,13 @@ namespace BiliNetEaseIntegratedApp
                     return;
                 }
 
+                if (path == "/api/spectrum/state" && req.HttpMethod == "GET")
+                {
+                    var bytes = Encoding.UTF8.GetBytes(Program.BuildSpectrumStateJson());
+                    SendBytes(res, bytes, "application/json; charset=utf-8");
+                    return;
+                }
+
                 if (path == "/api/overlay-config")
                 {
                     if (req.HttpMethod == "GET")
@@ -302,6 +309,13 @@ namespace BiliNetEaseIntegratedApp
 
                 if (path == "/" || path == "/index.html")
                 {
+                    res.StatusCode = 302;
+                    res.RedirectLocation = "/queue" + (req.Url?.Query ?? "");
+                    return;
+                }
+
+                if (path == "/queue" || path == "/queue/" || path == "/queue.html")
+                {
                     SendFile(res, Path.Combine(_deckDir, "BiliNCM-Overlay.html"), "text/html; charset=utf-8");
                     return;
                 }
@@ -315,6 +329,18 @@ namespace BiliNetEaseIntegratedApp
                 if (path == "/lyrics" || path == "/lyrics/")
                 {
                     SendFile(res, Path.Combine(_deckDir, "BiliNCM-Lyrics.html"), "text/html; charset=utf-8");
+                    return;
+                }
+
+                if (path == "/interactions" || path == "/interactions/")
+                {
+                    SendFile(res, Path.Combine(_deckDir, "BiliNCM-Interactions.html"), "text/html; charset=utf-8");
+                    return;
+                }
+
+                if (path == "/spectrum" || path == "/spectrum/")
+                {
+                    SendFile(res, Path.Combine(_deckDir, "BiliNCM-Spectrum.html"), "text/html; charset=utf-8");
                     return;
                 }
 
