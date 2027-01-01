@@ -233,7 +233,6 @@ OBS 歌词源填：`http://127.0.0.1:5566/lyrics`
 - [开发与实现记录](https://github.com/DDG-LAL/BiliNCM_Deck/blob/main/docs/DEVELOPMENT.md)
 - [目标架构](https://github.com/DDG-LAL/BiliNCM_Deck/blob/main/docs/ARCHITECTURE.md)
 - [关键决策](https://github.com/DDG-LAL/BiliNCM_Deck/blob/main/docs/DECISIONS.md)
-- [后续路线与任务卡](https://github.com/DDG-LAL/BiliNCM_Deck/blob/main/docs/ROADMAP.md)
 - [交接说明](https://github.com/DDG-LAL/BiliNCM_Deck/blob/main/docs/HANDOFF.md)
 - [POC 验收](https://github.com/DDG-LAL/BiliNCM_Deck/blob/main/docs/POC.md)
 - [队列语义移植](https://github.com/DDG-LAL/BiliNCM_Deck/blob/main/docs/QUEUE-PORT.md)

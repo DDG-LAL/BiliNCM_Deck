@@ -23,3 +23,6 @@ ncm-path.txt
 # ---- packages / local artifacts ----
 *.zip
 BiliNCM-Deck-*/
+
+# ---- local-only planning docs ----
+docs/ROADMAP.md
